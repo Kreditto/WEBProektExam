@@ -6,13 +6,14 @@ using MongoDB.Driver;
 using ProjectG.Data;
 using ProjectG.DTOs;
 using ProjectG.Models;
+using ProjectG.Services;
 
 namespace ProjectG.Controllers;
 
 [ApiController]
 [Authorize]
 [Route("api/friends")]
-public class FriendsController(MongoDbContext db) : ControllerBase
+public class FriendsController(MongoDbContext db, INotificationService notifier) : ControllerBase
 {
     private string CurrentUserId => User.FindFirst(JwtRegisteredClaimNames.Sub)!.Value;
 
@@ -45,7 +46,7 @@ public class FriendsController(MongoDbContext db) : ControllerBase
 
         var users = await LoadUsers(list.Select(f => f.RequesterId));
 
-        return Ok(list .Where(f => users.ContainsKey(f.RequesterId))
+        return Ok(list.Where(f => users.ContainsKey(f.RequesterId))
         .Select(f => new FriendRequestDto(f.Id, users[f.RequesterId].ToPublicDto(), f.CreatedAt)));
     }
 
@@ -62,7 +63,7 @@ public class FriendsController(MongoDbContext db) : ControllerBase
 
         var users = await LoadUsers(list.Select(f => f.AddresseeId));
 
-        return Ok(list .Where(f => users.ContainsKey(f.AddresseeId))
+        return Ok(list.Where(f => users.ContainsKey(f.AddresseeId))
             .Select(f => new FriendRequestDto(f.Id, users[f.AddresseeId].ToPublicDto(), f.CreatedAt)));
     }
 
@@ -105,8 +106,19 @@ public class FriendsController(MongoDbContext db) : ControllerBase
         };
 
         try { await db.Friendships.InsertOneAsync(friendship); }
-        catch (MongoWriteException ex) when (ex.WriteError.Category == ServerErrorCategory.DuplicateKey) { 
-            return Conflict(new { message = "Запит уже існує" }); }
+        catch (MongoWriteException ex) when (ex.WriteError.Category == ServerErrorCategory.DuplicateKey)
+        {
+            return Conflict(new { message = "Запит уже існує" });
+        }
+
+        // povidomlenya v realnomu chasi
+        var sender = await db.Users.Find(u => u.Id == me).FirstOrDefaultAsync();
+        if (sender is not null)
+        {
+            await notifier.FriendRequestReceivedAsync(
+                target.Id,
+                new FriendRequestDto(friendship.Id, sender.ToPublicDto(), friendship.CreatedAt));
+        }
 
         return StatusCode(StatusCodes.Status201Created,
             new { message = "Запит надіслано", requestId = friendship.Id });
