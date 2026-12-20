@@ -26,7 +26,6 @@ public class MongoDbContext
         Friendships = db.GetCollection<Friendship>("friendships");
     }
 
-
     public async Task EnsureIndexesAsync()
     {
         var unique = new CreateIndexOptions { Unique = true };
@@ -40,7 +39,11 @@ public class MongoDbContext
         await RefreshTokens.Indexes.CreateManyAsync(new[]
         {
             new CreateIndexModel<RefreshToken>(Builders<RefreshToken>.IndexKeys.Ascending(t => t.TokenHash), unique),
-            new CreateIndexModel<RefreshToken>(Builders<RefreshToken>.IndexKeys.Ascending(t => t.UserId))
+            new CreateIndexModel<RefreshToken>(Builders<RefreshToken>.IndexKeys.Ascending(t => t.UserId)),
+            // TTL: MongoDB сам видаляє refresh-токени після ExpiresAt, база не розростається.
+            new CreateIndexModel<RefreshToken>(
+                Builders<RefreshToken>.IndexKeys.Ascending(t => t.ExpiresAt),
+                new CreateIndexOptions { ExpireAfter = TimeSpan.Zero })
         });
 
         await Friendships.Indexes.CreateManyAsync(new[]

@@ -9,15 +9,12 @@ public class RegisterRequest
     [StringLength(30, MinimumLength = 3, ErrorMessage = "Нік: від 3 до 30 символів")]
     [RegularExpression(@"^[a-zA-Z0-9_]+$", ErrorMessage = "Нік: лише латиниця, цифри та _")]
     public string Username { get; set; } = string.Empty;
-
     [StringLength(50, ErrorMessage = "Ім'я: до 50 символів")]
     public string? DisplayName { get; set; }
-
     [Required(ErrorMessage = "Email обов'язковий")]
     [EmailAddress(ErrorMessage = "Некоректний email")]
     [StringLength(256)]
     public string Email { get; set; } = string.Empty;
-
     [Required(ErrorMessage = "Пароль обов'язковий")]
     [StringLength(100, MinimumLength = 8, ErrorMessage = "Пароль: від 8 до 100 символів")]
     [RegularExpression(@"^(?=.*[A-Za-z])(?=.*\d).+$", ErrorMessage = "Пароль має містити літери та цифри")]
@@ -28,20 +25,14 @@ public class LoginRequest
 {
     [Required(ErrorMessage = "Email обов'язковий")]
     [EmailAddress(ErrorMessage = "Некоректний email")]
+    [StringLength(256)]
     public string Email { get; set; } = string.Empty;
-
     [Required(ErrorMessage = "Пароль обов'язковий")]
+    [StringLength(100, ErrorMessage = "Пароль: до 100 символів")]
     public string Password { get; set; } = string.Empty;
 }
 
-public class RefreshRequest
-{
-    [Required(ErrorMessage = "Refresh token обов'язковий")]
-    public string RefreshToken { get; set; } = string.Empty;
-}
-
-
-// Повні дані власника акаунта (з email)
+// Повні дані власника акаунта 
 public record UserDto(
     string Id,
     string Username,
@@ -54,7 +45,6 @@ public record UserDto(
 public record AuthResponse(
     string AccessToken,
     DateTime AccessTokenExpiresAt,
-    string RefreshToken,
     UserDto User
 );
 
