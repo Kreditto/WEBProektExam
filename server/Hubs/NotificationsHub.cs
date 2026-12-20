@@ -13,4 +13,5 @@ public class NotificationsHub : Hub
 public static class NotificationEvents
 {
     public const string FriendRequestReceived = "FriendRequestReceived";
+    public const string MessageReceived = "MessageReceived";
 }

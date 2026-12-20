@@ -29,10 +29,13 @@ builder.Services.AddSignalR();
 builder.Services.AddSingleton<IUserIdProvider, SubUserIdProvider>();
 builder.Services.AddScoped<INotificationService, NotificationService>();
 
+// Чат
+builder.Services.AddScoped<ChatStore>();
+
 // JWT
 var jwt = builder.Configuration.GetSection("Jwt").Get<JwtSettings>()!;
 
-// Ключ підпису має бути достатньо довгим і лежати в user-secrets
+// Ключ підпису має бути достатньо довгим і лежати в user-secrets або змінних оточення.
 if (string.IsNullOrWhiteSpace(jwt.Key) || Encoding.UTF8.GetByteCount(jwt.Key) < 32)
     throw new InvalidOperationException("Jwt:Key має містити щонайменше 32 байти. Задайте його через user-secrets або змінні оточення.");
 
@@ -81,6 +84,19 @@ builder.Services.AddRateLimiter(o =>
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0
             }));
+
+    // Політика "chat": 20 повідомлень за 10 секунд на користувача (за ID з токена).
+    o.AddPolicy("chat", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.User.FindFirst("sub")?.Value
+                ?? httpContext.Connection.RemoteIpAddress?.ToString()
+                ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 20,
+                Window = TimeSpan.FromSeconds(10),
+                QueueLimit = 0
+            }));
 });
 
 // CORS React
@@ -103,9 +119,10 @@ if (app.Environment.IsDevelopment())
 
 //app.UseHttpsRedirection();
 app.UseCors("Frontend");
-app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
+// Після автентифікації, щоб політика "chat" бачила ID користувача.
+app.UseRateLimiter();
 app.MapControllers();
 app.MapHub<NotificationsHub>("/hubs/notifications");
 

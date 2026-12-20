@@ -15,6 +15,7 @@ public class MongoDbContext
     public IMongoCollection<User> Users { get; }
     public IMongoCollection<RefreshToken> RefreshTokens { get; }
     public IMongoCollection<Friendship> Friendships { get; }
+    public IMongoCollection<ChatMessage> Messages { get; }
 
     public MongoDbContext(IOptions<MongoSettings> options)
     {
@@ -24,6 +25,7 @@ public class MongoDbContext
         Users = db.GetCollection<User>("users");
         RefreshTokens = db.GetCollection<RefreshToken>("refreshTokens");
         Friendships = db.GetCollection<Friendship>("friendships");
+        Messages = db.GetCollection<ChatMessage>("messages");
     }
 
     public async Task EnsureIndexesAsync()
@@ -51,6 +53,17 @@ public class MongoDbContext
             new CreateIndexModel<Friendship>(Builders<Friendship>.IndexKeys.Ascending(f => f.PairKey), unique),
             new CreateIndexModel<Friendship>(Builders<Friendship>.IndexKeys.Ascending(f => f.AddresseeId).Ascending(f => f.Status)),
             new CreateIndexModel<Friendship>(Builders<Friendship>.IndexKeys.Ascending(f => f.RequesterId).Ascending(f => f.Status))
+        });
+
+        await Messages.Indexes.CreateManyAsync(new[]
+        {
+            // Історія чату: за ключем чату від нових до старих
+            new CreateIndexModel<ChatMessage>(Builders<ChatMessage>.IndexKeys.Ascending(m => m.ChatKey).Descending(m => m.Id)),
+            // TTL: MongoDB сам видаляє повідомлення після ExpiresAt (перевірка раз на ~60 с).
+            // Документи без ExpiresAt не видаляються.
+            new CreateIndexModel<ChatMessage>(
+                Builders<ChatMessage>.IndexKeys.Ascending(m => m.ExpiresAt),
+                new CreateIndexOptions { ExpireAfter = TimeSpan.Zero })
         });
     }
 }
