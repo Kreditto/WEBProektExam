@@ -2,8 +2,10 @@ using System.Text;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.IdentityModel.Tokens;
 using ProjectG.Data;
+using ProjectG.Hubs;
 using ProjectG.Models;
 using ProjectG.Services;
 using Scalar.AspNetCore;
@@ -22,10 +24,15 @@ builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection("Jwt"))
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 
+// SignalR
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<IUserIdProvider, SubUserIdProvider>();
+builder.Services.AddScoped<INotificationService, NotificationService>();
+
 // JWT
 var jwt = builder.Configuration.GetSection("Jwt").Get<JwtSettings>()!;
 
-//ключ підпису має бути достатньо довгим і лежати в user-secrets або змінних оточення.
+// Ключ підпису має бути достатньо довгим і лежати в user-secrets
 if (string.IsNullOrWhiteSpace(jwt.Key) || Encoding.UTF8.GetByteCount(jwt.Key) < 32)
     throw new InvalidOperationException("Jwt:Key має містити щонайменше 32 байти. Задайте його через user-secrets або змінні оточення.");
 
@@ -44,6 +51,18 @@ builder.Services
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.Key)),
             ValidateLifetime = true,
             ClockSkew = TimeSpan.Zero
+        };
+
+        // WebSocket не вміє надсилати заголовок Authorization, тому SignalR передає access-токен у query-параметрі access_token. Дозволяємо це лише для шляхів /hubs.
+        o.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = ctx =>
+            {
+                var token = ctx.Request.Query["access_token"];
+                if (!string.IsNullOrEmpty(token) && ctx.HttpContext.Request.Path.StartsWithSegments("/hubs"))
+                    ctx.Token = token;
+                return Task.CompletedTask;
+            }
         };
     });
 
@@ -88,5 +107,6 @@ app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+app.MapHub<NotificationsHub>("/hubs/notifications");
 
 app.Run();
