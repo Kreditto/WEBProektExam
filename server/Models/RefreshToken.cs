@@ -1,16 +1,22 @@
-﻿namespace ProjectG.Models;
+﻿using MongoDB.Bson;
+using MongoDB.Bson.Serialization.Attributes;
+
+namespace ProjectG.Models;
 
 public class RefreshToken
 {
-    public int Id { get; set; }
+    [BsonId]
+    [BsonRepresentation(BsonType.ObjectId)]
+    public string Id { get; set; } = ObjectId.GenerateNewId().ToString();
     public string TokenHash { get; set; } = string.Empty;
-    public int UserId { get; set; }
-    public User User { get; set; } = null!;
+
+    [BsonRepresentation(BsonType.ObjectId)]
+    public string UserId { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime ExpiresAt { get; set; }
     public DateTime? RevokedAt { get; set; }
     public string? ReplacedByTokenHash { get; set; }
-    public bool IsRevoked => RevokedAt != null;
-    public bool IsExpired => DateTime.UtcNow >= ExpiresAt;
-    public bool IsActive => !IsRevoked && !IsExpired;
+    [BsonIgnore] public bool IsRevoked => RevokedAt != null;
+    [BsonIgnore] public bool IsExpired => DateTime.UtcNow >= ExpiresAt;
+    [BsonIgnore] public bool IsActive => !IsRevoked && !IsExpired;
 }

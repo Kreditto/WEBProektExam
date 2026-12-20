@@ -1,0 +1,53 @@
+﻿using Microsoft.Extensions.Options;
+using MongoDB.Driver;
+using ProjectG.Models;
+
+namespace ProjectG.Data;
+
+public class MongoSettings
+{
+    public string ConnectionString { get; set; } = "mongodb://localhost:27017";
+    public string DatabaseName { get; set; } = "projectg";
+}
+
+public class MongoDbContext
+{
+    public IMongoCollection<User> Users { get; }
+    public IMongoCollection<RefreshToken> RefreshTokens { get; }
+    public IMongoCollection<Friendship> Friendships { get; }
+
+    public MongoDbContext(IOptions<MongoSettings> options)
+    {
+        var s = options.Value;
+        var db = new MongoClient(s.ConnectionString).GetDatabase(s.DatabaseName);
+
+        Users = db.GetCollection<User>("users");
+        RefreshTokens = db.GetCollection<RefreshToken>("refreshTokens");
+        Friendships = db.GetCollection<Friendship>("friendships");
+    }
+
+
+    public async Task EnsureIndexesAsync()
+    {
+        var unique = new CreateIndexOptions { Unique = true };
+
+        await Users.Indexes.CreateManyAsync(new[]
+        {
+            new CreateIndexModel<User>(Builders<User>.IndexKeys.Ascending(u => u.Email), unique),
+            new CreateIndexModel<User>(Builders<User>.IndexKeys.Ascending(u => u.Username), unique)
+        });
+
+        await RefreshTokens.Indexes.CreateManyAsync(new[]
+        {
+            new CreateIndexModel<RefreshToken>(Builders<RefreshToken>.IndexKeys.Ascending(t => t.TokenHash), unique),
+            new CreateIndexModel<RefreshToken>(Builders<RefreshToken>.IndexKeys.Ascending(t => t.UserId))
+        });
+
+        await Friendships.Indexes.CreateManyAsync(new[]
+        {
+            new CreateIndexModel<Friendship>(Builders<Friendship>.IndexKeys.Ascending(f => f.PairKey), unique),
+            new CreateIndexModel<Friendship>(Builders<Friendship>.IndexKeys.Ascending(f => f.AddresseeId).Ascending(f => f.Status)),
+            new CreateIndexModel<Friendship>(Builders<Friendship>.IndexKeys.Ascending(f => f.RequesterId).Ascending(f => f.Status))
+        });
+    }
+}

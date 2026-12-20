@@ -6,8 +6,8 @@ namespace ProjectG.DTOs;
 public class RegisterRequest
 {
     [Required(ErrorMessage = "Нік обов'язковий")]
-    [StringLength(30, MinimumLength = 3, ErrorMessage = "від 3 до 30 символів")]
-    [RegularExpression(@"^[a-zA-Z0-9_]+$", ErrorMessage = "лише латиниця, цифри та _")]
+    [StringLength(30, MinimumLength = 3, ErrorMessage = "Нік: від 3 до 30 символів")]
+    [RegularExpression(@"^[a-zA-Z0-9_]+$", ErrorMessage = "Нік: лише латиниця, цифри та _")]
     public string Username { get; set; } = string.Empty;
 
     [StringLength(50, ErrorMessage = "Ім'я: до 50 символів")]
@@ -43,24 +43,26 @@ public class RefreshRequest
 
 // Повні дані власника акаунта (з email)
 public record UserDto(
-    int Id,
+    string Id,
     string Username,
     string DisplayName,
-    string Email
-    //string? Bio,
-    //string? City,
-    //string? AvatarUrl
+    string Email,
+    string? Bio,
+    string? AvatarUrl
 );
-
 
 public record AuthResponse(
     string AccessToken,
     DateTime AccessTokenExpiresAt,
     string RefreshToken,
-    UserDto User);
+    UserDto User
+);
 
 public static class UserMappings
 {
     public static UserDto ToDto(this User u) =>
-        new(u.Id, u.Username, u.DisplayName, u.Email);
+        new(u.Id, u.Username, u.DisplayName, u.Email, u.Bio, u.AvatarUrl);
+
+    public static PublicUserDto ToPublicDto(this User u) =>
+        new(u.Id, u.Username, u.DisplayName, u.AvatarUrl);
 }

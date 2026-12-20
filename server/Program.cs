@@ -1,7 +1,6 @@
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using ProjectG.Data;
 using ProjectG.Models;
@@ -13,11 +12,11 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
-// бд
-builder.Services.AddDbContext<AppDbContext>(o =>
-    o.UseSqlite(builder.Configuration.GetConnectionString("Default")));
+//mongoDB
+builder.Services.Configure<MongoSettings>(builder.Configuration.GetSection("Mongo"));
+builder.Services.AddSingleton<MongoDbContext>();
 
-// сервісии
+//services
 builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection("Jwt"));
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
@@ -45,7 +44,7 @@ builder.Services
 
 builder.Services.AddAuthorization();
 
-// CORS для React (Vite: 5173; CRA: 3000)
+// CORS React
 builder.Services.AddCors(o => o.AddPolicy("Frontend", p =>
     p.WithOrigins("http://localhost:5173", "http://localhost:3000")
      .AllowAnyHeader()
@@ -53,15 +52,18 @@ builder.Services.AddCors(o => o.AddPolicy("Frontend", p =>
 
 var app = builder.Build();
 
+// indexes
+await app.Services.GetRequiredService<MongoDbContext>().EnsureIndexesAsync();
+
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
-    app.MapScalarApiReference();   // інтерфейс: /scalar/v1 (для моіх тестів)
+    app.MapScalarApiReference();
 }
 
-app.UseHttpsRedirection();
+//app.UseHttpsRedirection();
 app.UseCors("Frontend");
-app.UseAuthentication();   
+app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 
