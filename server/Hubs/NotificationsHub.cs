@@ -14,4 +14,5 @@ public static class NotificationEvents
 {
     public const string FriendRequestReceived = "FriendRequestReceived";
     public const string MessageReceived = "MessageReceived";
+    public const string RoomUpdated = "RoomUpdated";
 }

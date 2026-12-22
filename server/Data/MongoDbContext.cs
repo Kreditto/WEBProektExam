@@ -16,6 +16,7 @@ public class MongoDbContext
     public IMongoCollection<RefreshToken> RefreshTokens { get; }
     public IMongoCollection<Friendship> Friendships { get; }
     public IMongoCollection<ChatMessage> Messages { get; }
+    public IMongoCollection<GameRoom> Rooms { get; }
 
     public MongoDbContext(IOptions<MongoSettings> options)
     {
@@ -26,6 +27,7 @@ public class MongoDbContext
         RefreshTokens = db.GetCollection<RefreshToken>("refreshTokens");
         Friendships = db.GetCollection<Friendship>("friendships");
         Messages = db.GetCollection<ChatMessage>("messages");
+        Rooms = db.GetCollection<GameRoom>("rooms");
     }
 
     public async Task EnsureIndexesAsync()
@@ -63,6 +65,17 @@ public class MongoDbContext
             // Документи без ExpiresAt не видаляються.
             new CreateIndexModel<ChatMessage>(
                 Builders<ChatMessage>.IndexKeys.Ascending(m => m.ExpiresAt),
+                new CreateIndexOptions { ExpireAfter = TimeSpan.Zero })
+        });
+
+        await Rooms.Indexes.CreateManyAsync(new[]
+        {
+            // Пошук моїх активних кімнат і ліміт відкритих кімнат господаря
+            new CreateIndexModel<GameRoom>(Builders<GameRoom>.IndexKeys.Ascending(r => r.HostId).Ascending(r => r.Status)),
+            new CreateIndexModel<GameRoom>(Builders<GameRoom>.IndexKeys.Ascending(r => r.GuestId).Ascending(r => r.Status)),
+            // TTL: MongoDB сама видаляє покинуті й завершені кімнати.
+            new CreateIndexModel<GameRoom>(
+                Builders<GameRoom>.IndexKeys.Ascending(r => r.ExpiresAt),
                 new CreateIndexOptions { ExpireAfter = TimeSpan.Zero })
         });
     }

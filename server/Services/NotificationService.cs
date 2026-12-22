@@ -6,10 +6,14 @@ namespace ProjectG.Services;
 
 public interface INotificationService
 {
-    // povidomlenya pro zayavku v druzya v realnomu chasi
+    // повідомлення про новий запит у друзі
     Task FriendRequestReceivedAsync(string recipientId, FriendRequestDto request);
-    // Надсилає нове повідомлення чату всім указаним користувачам, які зараз онлайн.
+
+    // повідомлення про нове повідомлення в чаті
     Task MessageReceivedAsync(IReadOnlyList<string> recipientIds, ChatMessageDto message);
+
+    //актиульний стан кімнати гравцю
+    Task RoomUpdatedAsync(string userId, RoomStateDto state);
 }
 
 public class NotificationService(
@@ -25,14 +29,13 @@ public class NotificationService(
         }
         catch (Exception ex)
         {
-            // Заявку вже збережено в MongoDB
             logger.LogWarning(ex, "Не вдалося надіслати FriendRequestReceived користувачу {UserId}", recipientId);
         }
     }
 
     public async Task MessageReceivedAsync(IReadOnlyList<string> recipientIds, ChatMessageDto message)
     {
-        if (recipientIds.Count == 0) return;
+        if (recipientIds.Count == 0) { return; }
 
         try
         {
@@ -41,8 +44,21 @@ public class NotificationService(
         }
         catch (Exception ex)
         {
-            // Повідомлення вже збережено. Офлайн-користувач підвантажить його через GET історії.
             logger.LogWarning(ex, "Не вдалося надіслати MessageReceived (чат {ChatId})", message.ChatId);
+        }
+    }
+
+    public async Task RoomUpdatedAsync(string userId, RoomStateDto state)
+    {
+        try
+        {
+            await hub.Clients.User(userId)
+                .SendAsync(NotificationEvents.RoomUpdated, state);
+        }
+        catch (Exception ex)
+        {
+            //стан для обнови сторінки
+            logger.LogWarning(ex, "Не вдалося надіслати RoomUpdated (кімната {RoomId})", state.Id);
         }
     }
 }

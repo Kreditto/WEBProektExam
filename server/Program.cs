@@ -29,13 +29,15 @@ builder.Services.AddSignalR();
 builder.Services.AddSingleton<IUserIdProvider, SubUserIdProvider>();
 builder.Services.AddScoped<INotificationService, NotificationService>();
 
-// Чат
+// chat
 builder.Services.AddScoped<ChatStore>();
+// room chat
+builder.Services.AddScoped<IRoomAccess, MongoRoomAccess>();
 
 // JWT
 var jwt = builder.Configuration.GetSection("Jwt").Get<JwtSettings>()!;
 
-// Ключ підпису має бути достатньо довгим і лежати в user-secrets або змінних оточення.
+
 if (string.IsNullOrWhiteSpace(jwt.Key) || Encoding.UTF8.GetByteCount(jwt.Key) < 32)
     throw new InvalidOperationException("Jwt:Key має містити щонайменше 32 байти. Задайте його через user-secrets або змінні оточення.");
 
@@ -56,7 +58,9 @@ builder.Services
             ClockSkew = TimeSpan.Zero
         };
 
-        // WebSocket не вміє надсилати заголовок Authorization, тому SignalR передає access-токен у query-параметрі access_token. Дозволяємо це лише для шляхів /hubs.
+        // WebSocket не вміє надсилати заголовок Authorization,
+        // тому SignalR передає access-токен у query-параметрі access_token.
+        // Дозволяємо це лише для шляхів /hubs.
         o.Events = new JwtBearerEvents
         {
             OnMessageReceived = ctx =>
@@ -121,7 +125,6 @@ if (app.Environment.IsDevelopment())
 app.UseCors("Frontend");
 app.UseAuthentication();
 app.UseAuthorization();
-// Після автентифікації, щоб політика "chat" бачила ID користувача.
 app.UseRateLimiter();
 app.MapControllers();
 app.MapHub<NotificationsHub>("/hubs/notifications");

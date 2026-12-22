@@ -46,7 +46,11 @@ public class ChatsController(
         if (text.Length == 0)
         { return BadRequest(new { message = "Повідомлення не може бути порожнім" }); }
 
-        return await SendAsync(friendId, new ChatMessage
+        var friend = await GetFriendAsync(CurrentUserId, friendId);
+        if (friend is null)
+        { return NotFound(new { message = "Цей користувач не у ваших друзях" }); }
+
+        return await SendAsync(friend, new ChatMessage
         {
             Kind = ChatMessageKind.Text,
             Text = text,
@@ -54,27 +58,47 @@ public class ChatsController(
         });
     }
 
-    // POST /api/chats/{friendId}/invites
-    // Запрошення в гру
-
-    //[HttpPost("{friendId}/invites")]
-    //[EnableRateLimiting("chat")]
-    //public async Task<IActionResult> SendInvite(string friendId, SendInviteRequest req)
-    //{
-
-    //}
-
-
-
-
-
-
-    private async Task<IActionResult> SendAsync(string friendId, ChatMessage message)
+    // POST /api/chats/{friendId}/invites 
+    [HttpPost("{friendId}/invites")]
+    [EnableRateLimiting("chat")]
+    public async Task<IActionResult> SendInvite(string friendId, SendInviteRequest req)
     {
         var me = CurrentUserId;
         var friend = await GetFriendAsync(me, friendId);
         if (friend is null)
         { return NotFound(new { message = "Цей користувач не у ваших друзях" }); }
+
+        var roomId = req.RoomId.Trim();
+        if (!ObjectId.TryParse(roomId, out _))
+        { return NotFound(new { message = "Кімнату не знайдено" }); }
+
+        var room = await db.Rooms.Find(r => r.Id == roomId).FirstOrDefaultAsync();
+
+        if (room is null || room.HostId != me || room.ExpiresAt <= DateTime.UtcNow)
+        { return NotFound(new { message = "Кімнату не знайдено" }); }
+
+        if (room.Status != RoomStatus.Waiting)
+        { return Conflict(new { message = "Гра в цій кімнаті вже почалась" }); }
+
+        await db.Rooms.UpdateOneAsync(
+            r => r.Id == roomId,
+            Builders<GameRoom>.Update.AddToSet(r => r.InvitedUserIds, friend.Id));
+
+        var inviteExpires = DateTime.UtcNow + ChatRules.InviteTtl;
+
+        return await SendAsync(friend, new ChatMessage
+        {
+            Kind = ChatMessageKind.Invite,
+            InviteRoomId = roomId,
+            InviteGameName = string.IsNullOrWhiteSpace(req.GameName) ? RoomRules.TicTacToeTitle : req.GameName.Trim(),
+            // запрошення не живе довше ніж кімната яка чекає на гравця
+            ExpiresAt = room.ExpiresAt < inviteExpires ? room.ExpiresAt : inviteExpires
+        });
+    }
+
+    private async Task<IActionResult> SendAsync(User friend, ChatMessage message)
+    {
+        var me = CurrentUserId;
 
         var sender = await db.Users.Find(u => u.Id == me).FirstOrDefaultAsync();
         if (sender is null) { return Unauthorized(); }
@@ -83,12 +107,16 @@ public class ChatsController(
         message.SenderId = me;
         await store.AddAsync(message);
 
-
+        // другу
         await notifier.MessageReceivedAsync(new[] { friend.Id }, message.ToDto(friend.Id, me, sender));
+
+        // мені
         return StatusCode(StatusCodes.Status201Created, message.ToDto(me, friend.Id, null));
     }
 
-    // Повертає друга, лише якщо ви справді друзі (прийнята заявка).
+
+
+    // повертає друга лише якщо ви справді друзі
     private async Task<User?> GetFriendAsync(string me, string friendId)
     {
         if (!ObjectId.TryParse(friendId, out _) || friendId == me) { return null; }
