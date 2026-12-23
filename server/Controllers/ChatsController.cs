@@ -90,7 +90,7 @@ public class ChatsController(
         {
             Kind = ChatMessageKind.Invite,
             InviteRoomId = roomId,
-            InviteGameName = string.IsNullOrWhiteSpace(req.GameName) ? RoomRules.TicTacToeTitle : req.GameName.Trim(),
+            InviteGameName = RoomRules.TitleFor(room.GameType),
             // запрошення не живе довше ніж кімната яка чекає на гравця
             ExpiresAt = room.ExpiresAt < inviteExpires ? room.ExpiresAt : inviteExpires
         });

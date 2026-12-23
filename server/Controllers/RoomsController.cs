@@ -9,6 +9,7 @@ using ProjectG.DTOs;
 using ProjectG.Games;
 using ProjectG.Models;
 using ProjectG.Services;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace ProjectG.Controllers;
 
@@ -23,8 +24,13 @@ public class RoomsController(MongoDbContext db, INotificationService notifier) :
     // POST /api/rooms: створити кімнату
     [HttpPost]
     [EnableRateLimiting("chat")]
-    public async Task<IActionResult> Create()
+    public async Task<IActionResult> Create(
+    [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] CreateRoomRequest? req)
     {
+        var gameType = req?.GameType ?? RoomRules.TicTacToeType;
+        if (gameType != RoomRules.TicTacToeType && gameType != RoomRules.ConnectFourType)
+        { return BadRequest(new { message = "Невідомий тип гри" }); }
+
         var me = CurrentUserId;
         var now = DateTime.UtcNow;
 
@@ -37,7 +43,9 @@ public class RoomsController(MongoDbContext db, INotificationService notifier) :
             HostId = me,
             CreatedAt = now,
             UpdatedAt = now,
-            ExpiresAt = now + RoomRules.WaitingTtl
+            GameType = gameType,
+            Board = gameType == RoomRules.ConnectFourType ? ConnectFour.EmptyBoard : TicTacToe.EmptyBoard,
+            ExpiresAt = now + RoomRules.WaitingTtl,
         };
         await db.Rooms.InsertOneAsync(room);
 
@@ -149,13 +157,23 @@ public class RoomsController(MongoDbContext db, INotificationService notifier) :
         if (mark is null)
         { return NotFound(new { message = "Кімнату не знайдено" }); }
 
-        var outcome = TicTacToe.TryMove(room.Board, room.TurnMark, mark, req.Cell!.Value);
+        var isConnectFour = room.GameType == RoomRules.ConnectFourType;
+        var position = isConnectFour ? req.Column : req.Cell;
+
+        if (position is null)
+        { return BadRequest(new { message = isConnectFour ? "Вкажіть колонку" : "Вкажіть клітинку" }); }
+
+        var outcome = isConnectFour
+            ? ConnectFour.TryMove(room.Board, room.TurnMark, mark, position.Value)
+            : TicTacToe.TryMove(room.Board, room.TurnMark, mark, position.Value);
+
         if (!outcome.Ok)
         {
             var message = outcome.Error switch
             {
                 MoveError.NotYourTurn => "Зараз не ваш хід",
-                MoveError.CellTaken => "Ця клітинка вже зайнята", _ => "Некоректна клітинка"
+                MoveError.CellTaken => isConnectFour ? "Ця колонка вже заповнена" : "Ця клітинка вже зайнята",
+                _ => isConnectFour ? "Некоректна колонка" : "Некоректна клітинка"
             };
             return outcome.Error == MoveError.OutOfRange ? BadRequest(new { message }) : Conflict(new { message });
         }

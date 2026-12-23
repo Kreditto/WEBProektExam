@@ -4,11 +4,20 @@ using ProjectG.Models;
 
 namespace ProjectG.DTOs;
 
+public class CreateRoomRequest
+{
+    public string? GameType { get; set; }
+}
+
 public class MoveRequest
 {
-    [Required(ErrorMessage = "Вкажіть клітинку")]
+    // хрестики-нолики
     [Range(0, 8, ErrorMessage = "Клітинка: число від 0 до 8")]
     public int? Cell { get; set; }
+
+    // чотири в ряд
+    [Range(0, 6, ErrorMessage = "Колонка: число від 0 до 6")]
+    public int? Column { get; set; }
 }
 
 //суперник

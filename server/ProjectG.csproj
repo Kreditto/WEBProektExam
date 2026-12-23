@@ -12,6 +12,7 @@
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.12" />
     <PackageReference Include="MongoDB.Driver" Version="3.14.2" />
     <PackageReference Include="Scalar.AspNetCore" Version="3.6.0" />
+    <PackageReference Include="Serinus1.Chess" Version="1.3.2" />
   </ItemGroup>
 
 </Project>

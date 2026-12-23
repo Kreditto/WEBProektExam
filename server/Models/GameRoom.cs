@@ -27,8 +27,7 @@ public class GameRoom
     public int[]? WinLine { get; set; }
     public string? EndReason { get; set; }
 
-    // Збільшується при кожній зміні. Захищає від одночасних запитів і дає фронтенду
-    // змогу відкинути застарілу подію SignalR.
+    // Збільшується при кожній зміні. Захищає від одночасних запитів і дає фронтенду змогу відкинути застарілу подію SignalR.
     public long Version { get; set; }
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
@@ -53,9 +52,22 @@ public static class EndReasons
 
 public static class RoomRules
 {
+    // ----------- Types of games-------------- 
+
+    // хрестики-нолики
     public const string TicTacToeType = "tictactoe";
     public const string TicTacToeTitle = "Хрестики-нолики";
 
+    // чотири в ряд
+    public const string ConnectFourType = "connect-four";
+    public const string ConnectFourTitle = "Чотири в ряд";
+
+
+    // ----------- Types of games-------------- 
+
+
+    public static string TitleFor(string gameType) => gameType == ConnectFourType ? ConnectFourTitle : TicTacToeTitle;
+    
     // Скільки кімнат, що ще не завершились, може створити один гравець.
     public const int MaxOpenRoomsPerHost = 3;
 

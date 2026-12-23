@@ -15,9 +15,6 @@ public class SendInviteRequest
     [Required(ErrorMessage = "Вкажіть кімнату")]
     [StringLength(64)]
     public string RoomId { get; set; } = string.Empty;
-
-    [StringLength(100)]
-    public string? GameName { get; set; }
 }
 
 // показуємо лише нік та аватар лише для співрозмовника
